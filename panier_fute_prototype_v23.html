@@ -1,0 +1,516 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Panier Futé 2.3</title><meta name="drive-price-splitter-app" content="true">
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,Arial;background:#f4f6f8;color:#20242a;margin:0 auto;padding:15px;max-width:720px}header{background:#173f35;color:white;border-radius:16px;padding:18px;margin-bottom:14px}h1{margin:0 0 4px}h2{font-size:19px;margin:0 0 10px}.panel{background:white;padding:15px;border-radius:14px;margin:12px 0;box-shadow:0 2px 8px #0000000c}.muted{color:#66717a;font-size:13px;line-height:1.45}.store{border:1px solid #e1e6e9;border-radius:12px;padding:12px;margin:10px 0}label{display:block;font-size:13px;font-weight:650;margin:9px 0 4px}input{width:100%;padding:11px;border:1px solid #cbd3d8;border-radius:9px;font:inherit}button,a.btn{display:inline-block;border:0;border-radius:9px;padding:11px 13px;background:#176b52;color:white;font-weight:650;text-decoration:none;font-size:14px;cursor:pointer;margin-top:10px}button.alt,a.alt{background:#e8efec;color:#174b3c}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;text-align:center}.tag{font-size:11px;background:#e8f4ee;color:#176b52;padding:4px 8px;border-radius:20px}.notice{background:#fff7df;padding:11px;border-radius:10px;font-size:13px;line-height:1.4;margin-top:12px}
+</style>
+<style>
+#import-zone{border:2px dashed #9bb9ad;border-radius:12px;padding:14px;background:#f8fbf9}
+#import-zone input[type=file]{padding:8px;background:white}
+#ocr-status{font-size:13px;margin-top:10px;line-height:1.45}
+#ocr-progress{height:8px;background:#e7ece9;border-radius:10px;overflow:hidden;margin-top:8px}
+#ocr-bar{height:100%;width:0;background:#176b52;transition:width .2s}
+.product{display:grid;grid-template-columns:minmax(0,1fr) 85px 65px 36px;gap:6px;align-items:center;margin:8px 0}
+.product input{min-width:0;padding:8px;font-size:14px}
+.product button{margin:0;padding:8px;background:#f7e9e9;color:#8b2525}
+.small{font-size:12px;color:#66717a}
+@media(max-width:480px){.product{grid-template-columns:minmax(0,1fr) 72px 52px 32px;gap:4px}.product input{padding:7px;font-size:12px}}
+</style>
+</head><body>
+<header><h1>🛒 Panier Futé</h1><div>Version 2.3 · Importation et comparaison des prix</div></header>
+<section class="panel" id="connector-panel">
+<h2>🔌 Connecteur Drive Firefox</h2>
+<p class="muted">Cette vérification teste uniquement la communication avec l’extension Firefox. Elle ne lance aucune recherche de prix.</p>
+<button type="button" id="test-connector">Tester la connexion</button>
+<div id="connector-status" class="muted" role="status" aria-live="polite" style="margin-top:10px">Connexion non testée.</div>
+</section>
+
+<section class="panel"><h2>Mes magasins Drive</h2><p class="muted">Indique une ville ou un code postal, ouvre l'annuaire officiel de l'enseigne, puis sélectionne ton Drive. Recopie ensuite son nom exact ici et enregistre-le.</p><div id="stores"></div>
+<div class="notice"><b>Import des informations :</b> copie le texte visible sur la fiche du Drive, colle-le dans la zone prévue, puis demande à Panier Futé de repérer le nom, l'adresse et les horaires. Vérifie toujours les champs avant d'enregistrer. Le site de l'enseigne ne transmet pas directement ses données à Panier Futé.</div></section>
+
+<section class="panel" id="importation">
+<h2>📋 Importer un panier depuis le texte</h2>
+<p class="muted">Dans Chrome, ouvre ton panier Drive, copie son contenu, puis colle-le ici. Panier Futé repère les articles, les prix et les quantités sans reconnaissance d'image.</p>
+<div id="text-import-zone">
+  <label for="basket-text">Texte copié depuis le panier Drive</label>
+  <textarea id="basket-text" rows="9" style="width:100%;padding:11px;border:1px solid #cbd3d8;border-radius:9px;font:inherit" placeholder="Colle ici le détail de ton panier (articles, prix et quantités)…"></textarea>
+  <div class="row"><button id="import-text">Importer le panier</button><button class="alt" id="clear-text">Effacer le texte</button></div>
+  <div id="text-import-status" class="muted" aria-live="polite" style="margin-top:9px">En attente du texte du panier.</div>
+</div>
+<div class="notice">Le site affiche parfois le montant total d'une ligne (par exemple 3,76 € pour 2 unités). Panier Futé calcule alors le prix unitaire (1,88 €) et conserve la quantité, afin de comparer correctement les paniers. Le total recalculé est comparé au total affiché par le Drive.</div>
+<hr style="border:0;border-top:1px solid #e5e9e7;margin:18px 0">
+<h2>📷 Importer un panier depuis des captures d'écran</h2>
+<p class="muted">Sélectionne plusieurs captures d'écran de ton panier E.Leclerc (ou d'une autre enseigne). Panier Futé essaiera de lire les noms, quantités et prix. La reconnaissance regroupe les lignes du panier, sépare les prix principaux des prix au kilo/litre et évite de prendre les intitulés de catégories pour des articles. Le moteur OCR est téléchargé au premier usage. Elle peut faire des erreurs : vérifie toujours la liste avant de l'utiliser.</p>
+<div id="import-zone">
+  <label for="screenshots">Choisir les captures d'écran (plusieurs possibles)</label>
+  <input id="screenshots" type="file" accept="image/*" multiple>
+  <div class="row">
+    <button id="run-ocr">Lire les captures</button>
+    <button class="alt" id="clear-ocr">Effacer</button>
+  </div>
+  <div id="ocr-status" class="muted">Aucune capture sélectionnée.</div>
+  <div id="ocr-progress"><div id="ocr-bar"></div></div>
+  <div id="previews" class="row" style="margin-top:10px"></div>
+</div>
+<div class="notice">Astuce : prends les captures dans l'ordre du panier, avec le nom du produit et son prix visibles. Si un article est coupé entre deux images, la reconnaissance peut être incomplète.</div>
+<div style="margin-top:14px">
+  <h2>Articles reconnus (à vérifier)</h2>
+  <div class="small">Tu peux corriger chaque ligne, supprimer les erreurs ou ajouter un article manuellement.</div>
+  <div id="products"></div>
+  <div class="row">
+    <button class="alt" id="add-product">Ajouter une ligne</button>
+    <button id="copy-products">Copier la liste</button>
+  </div>
+  <textarea id="products-text" rows="5" style="width:100%;margin-top:10px;padding:10px;border:1px solid #cbd3d8;border-radius:9px;font:inherit" placeholder="La liste reconnue pourra être copiée ici."></textarea>
+</div>
+</section>
+
+<section class="panel" id="comparison">
+<h2>⚖️ Comparer les trois Drives</h2>
+<p class="muted">Après l'importation du panier, retrouve chaque produit chez les deux autres enseignes. Les recherches s'ouvrent dans un nouvel onglet. Saisis le prix du produit équivalent : les totaux et les économies se calculent automatiquement.</p>
+<div class="notice">Pour cette première version, les prix Carrefour et Intermarché sont à relever sur leurs sites. Panier Futé ne peut pas lire automatiquement les prix de ces sites lorsqu'ils nécessitent une connexion à ton compte.</div>
+<div id="comparison-empty" class="muted" style="margin-top:12px">Importe d'abord ton panier E.Leclerc pour commencer la comparaison.</div>
+<div id="comparison-list"></div>
+<div id="comparison-totals" style="display:none;margin-top:16px"></div>
+</section>
+
+<script>
+const defs={
+"E.Leclerc":{city:"Bois-Guillaume",store:"E.Leclerc Drive Bois-Guillaume",url:"https://www.leclercdrive.fr/mobile/"},
+"Carrefour":{city:"Bosc-le-Hard",store:"Carrefour Drive Bosc-le-Hard",url:"https://www.carrefour.fr/magasin/liste/drive"},
+"Intermarché":{city:"Isneauville",store:"Intermarché Drive Isneauville",url:"https://www.intermarche.com/"}
+};
+let data={};try{data=JSON.parse(localStorage.getItem("pf11stores")||"{}")}catch(e){}
+for(const n in defs)data[n]={...defs[n],...(data[n]||{})};
+function save(){localStorage.setItem("pf11stores",JSON.stringify(data))}
+function syncStore(n){
+ data[n]={
+  ...data[n],
+  city:document.getElementById("city-"+n).value.trim(),
+  store:document.getElementById("store-"+n).value.trim(),
+  address:document.getElementById("address-"+n).value.trim(),
+  hours:document.getElementById("hours-"+n).value.trim()
+ };
+ save();
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+const root=document.getElementById("stores");
+root.innerHTML=Object.keys(defs).map(n=>`<div class="store"><div style="display:flex;justify-content:space-between;align-items:center"><b>${n}</b><span class="tag">Drive indépendant</span></div>
+<label>Ville ou code postal</label><input id="city-${n}" value="${esc(data[n].city)}" placeholder="Ex. 76000 ou Rouen">
+<div class="row"><button class="alt" data-open="${n}">Rechercher un magasin</button></div>
+<label>Nom exact du Drive choisi</label><input id="store-${n}" value="${esc(data[n].store)}" placeholder="Nom du magasin">
+<label>Adresse du Drive</label><input id="address-${n}" value="${esc(data[n].address||"")}" placeholder="Adresse complète">
+<label>Horaires (facultatif)</label><input id="hours-${n}" value="${esc(data[n].hours||"")}" placeholder="Ex. lun-sam 8h30-19h30">
+<label>Coller ici le texte copié depuis la fiche du magasin</label><textarea id="paste-${n}" rows="4" style="width:100%;padding:11px;border:1px solid #cbd3d8;border-radius:9px;font:inherit" placeholder="Dans le site du Drive, copie les informations de la fiche puis colle-les ici."></textarea>
+<div class="row"><button class="alt" data-extract="${n}">Repérer les informations</button></div>
+<button data-save="${n}">Enregistrer ce magasin</button></div>`).join("");
+// Chaque enseigne est sauvegardée séparément dès qu'un champ change.
+for(const n in defs){
+ ["city-","store-","address-","hours-"].forEach(prefix=>{
+  const field=document.getElementById(prefix+n);
+  field.addEventListener("input",()=>syncStore(n));
+  field.addEventListener("change",()=>syncStore(n));
+ });
+}
+root.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{
+ const n=b.dataset.open;syncStore(n);
+ window.open(defs[n].url,"_blank","noopener");
+});
+root.querySelectorAll("[data-extract]").forEach(b=>b.onclick=()=>{
+ const n=b.dataset.extract, raw=document.getElementById("paste-"+n).value;
+ if(!raw.trim()){alert("Colle d'abord le texte de la fiche magasin dans la zone.");return;}
+ // Nettoie les puces et le formatage Markdown parfois ajouté lors de la copie.
+ const lines=raw.split(/\r?\n/).map(x=>x.replace(/[*_`]/g,"").replace(/^\s*[-•]\s*/,"").trim()).filter(Boolean);
+ const addressLine=lines.find(x=>/\b(rue|avenue|av\.|boulevard|bd|route|chemin|place|allée|impasse|zone|zac)\b/i.test(x));
+ const postalLine=lines.find(x=>/\b\d{5}\b/.test(x));
+ const hourLines=lines.filter(x=>/\b\d{1,2}\s*h\s*\d{0,2}\b/i.test(x) || /\b\d{1,2}:\d{2}\b/.test(x));
+ const nameLine=lines.find(x=>/(drive|e\.leclerc|leclerc|carrefour|intermarché)/i.test(x) && x.length<110);
+ let found=[];
+ if(nameLine){document.getElementById("store-"+n).value=nameLine;found.push("nom");}
+ if(addressLine || postalLine){
+   let addr=addressLine || postalLine;
+   if(addressLine && postalLine && !addressLine.includes(postalLine)) addr=addressLine+", "+postalLine;
+   document.getElementById("address-"+n).value=addr;
+   found.push("adresse");
+ }
+ if(hourLines.length){document.getElementById("hours-"+n).value=hourLines.slice(0,8).join(" · ");found.push("horaires");}
+ alert(found.length ? "Informations repérées : "+found.join(", ")+". Vérifie les champs puis enregistre." : "Aucune information reconnue. Vérifie que le texte est bien collé dans la zone, puis recopie-le ici pour que je puisse adapter la lecture.");
+}); 
+root.querySelectorAll("[data-save]").forEach(b=>b.onclick=()=>{
+ const n=b.dataset.save;syncStore(n);
+ alert("Magasin enregistré pour "+n+".");
+});
+save();
+window.addEventListener("pagehide",()=>{for(const n in defs)syncStore(n)});
+
+// Import multi-captures et reconnaissance OCR (Tesseract.js).
+const screenshotInput=document.getElementById("screenshots");
+const statusBox=document.getElementById("ocr-status");
+const progressBar=document.getElementById("ocr-bar");
+const previewBox=document.getElementById("previews");
+const productsBox=document.getElementById("products");
+const productsText=document.getElementById("products-text");
+let recognized=[];
+let selectedFiles=[];
+let importedBasketTotal='';
+function setStatus(s){statusBox.textContent=s}
+
+// Import texte : accepte le texte brut copié depuis le site et le format Markdown.
+function parseDriveBasketText(raw){
+ const lines=String(raw||'').replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean);
+ const items=[];let category='';let total='';
+ const ignored=/^(détail panier|être livré|etre livre|aujourd'hui|aujourd’hui|total à payer|dont |économies|information$|vous êtes sur|vous etes sur|continuer mes courses|aller sur|vider le panier|retour au magasin|oui je souhaite|non je ne souhaite|dernière connexion|derniere connexion|si vous disposez|souhaitez-vous|pain[s]? pâtisseries|laitier|charcuterie|épicerie|epicerie|boissons|hygiène|hygiene|maison loisirs)/i;
+ const priceRe=/^\s*(\d{1,4})[,.](\d{2})\s*€?\s*$/;
+ const qtyRe=/^[\s•*−–—-]*(?:quantité\s*)?(\d{1,2})[\s•*+−–—-]*$/i;
+ const readQuantity=(value)=>{
+  const t=String(value||'').replace(/\u00a0/g,' ').trim();
+  const m=t.match(qtyRe);
+  if(!m)return null;
+  const n=Number(m[1]);
+  return Number.isInteger(n)&&n>=1&&n<=99?n:null;
+ };
+ function cleanName(line){
+  let x=line.replace(/^[-•*]\s*/,'').trim();
+  const md=x.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);if(md)x=md[1];
+  x=x.replace(/^#+\s*/,'').replace(/\s+/g,' ').trim();
+  return x;
+ }
+ function isProductLine(line,index){
+  const name=cleanName(line);
+  if(!name||name.length<5||ignored.test(name)||/^\d+[,.]\d{2}\s*€?$/.test(name))return false;
+  if(/^https?:\/\//i.test(name)||/^[-+0-9.,€ ]+$/.test(name))return false;
+  // Le format du Drive comporte un prix sur une ligne voisine. Cela évite de prendre les titres de rubrique pour des articles.
+  for(let j=index+1;j<Math.min(lines.length,index+4);j++){
+   if(priceRe.test(lines[j].replace(/\u00a0/g,' ')))return true;
+   if(/^\[/.test(lines[j])||/^[-•*]\s*\[/.test(lines[j]))break;
+  }
+  return false;
+ }
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i].replace(/\u00a0/g,' ');
+  const totalMatch=line.match(/(\d{1,4})[,.](\d{2})\s*€?\s*Total à payer/i)||line.match(/Total à payer\s*:?\s*(\d{1,4})[,.](\d{2})/i);
+  if(totalMatch)total=Number(totalMatch[1]+'.'+totalMatch[2]).toFixed(2);
+  if(/^##?\s*/.test(line)){category=line.replace(/^#+\s*/,'').replace(/\s*\(\d+\s+produits?\)\s*/i,'').trim();continue;}
+  if(!isProductLine(line,i))continue;
+  const name=cleanName(line);let price='';let quantity=1;
+  for(let j=i+1;j<Math.min(lines.length,i+5);j++){
+   const candidate=lines[j].replace(/\u00a0/g,' ').trim();
+   const pm=candidate.match(priceRe);
+   if(pm){price=Number(pm[1]+'.'+pm[2]).toFixed(2);}
+   const inlineQty=candidate.match(/(?:^|\s)[−–—-]\s*(\d{1,2})\s*\+(?:\s|$)/);
+   if(inlineQty){quantity=Math.max(1,Math.min(99,Number(inlineQty[1])));break;}
+   const detectedQuantity=readQuantity(candidate);
+   if(detectedQuantity!==null){quantity=detectedQuantity;break;}
+   if(j>i+1&&(/^[-•*]\s*\[/.test(candidate)||isProductLine(candidate,j)))break;
+  }
+  const lineTotal=price;
+  const unitPrice=price?(Number(price)/quantity).toFixed(2):'';
+  items.push({name,price:unitPrice,quantity,lineTotal,category,needsReview:false,source:'Texte Drive'});
+ }
+ return {items,total};
+}
+function importDriveBasketText(){
+ const raw=document.getElementById('basket-text').value;
+ if(!raw.trim()){document.getElementById('text-import-status').textContent='Colle d’abord le texte de ton panier.';return;}
+ const parsed=parseDriveBasketText(raw);
+ if(!parsed.items.length){document.getElementById('text-import-status').textContent='Aucun article reconnu. Vérifie que le texte contient les noms et les prix du panier.';return;}
+ recognized=parsed.items;importedBasketTotal=parsed.total;renderProducts();
+ const units=recognized.reduce((sum,p)=>sum+(Number(p.quantity)||1),0);
+ const calculated=recognized.reduce((sum,p)=>sum+(Number(p.price)||0)*(Number(p.quantity)||1),0);
+ const calculatedText=calculated.toFixed(2).replace('.',',');
+ const matches=importedBasketTotal&&Math.abs(calculated-Number(importedBasketTotal))<0.011;
+ document.getElementById('text-import-status').textContent=recognized.length+' article(s) différent(s), '+units+' unité(s) importé(s). Prix unitaires calculés à partir des montants des lignes. '+(importedBasketTotal?'Total du site : '+importedBasketTotal.replace('.',',')+' € · Total recalculé : '+calculatedText+' € · '+(matches?'les totaux correspondent.':'vérifie les montants.'):'Total recalculé : '+calculatedText+' €.')+' Vérifie les lignes ci-dessous.';
+}
+document.getElementById('import-text').addEventListener('click',importDriveBasketText);
+document.getElementById('clear-text').addEventListener('click',()=>{document.getElementById('basket-text').value='';document.getElementById('text-import-status').textContent='Zone de texte effacée.';});
+function renderPreviews(){
+ previewBox.innerHTML="";
+ selectedFiles.forEach((f,i)=>{
+  const wrap=document.createElement("div");
+  wrap.style.cssText="width:92px;max-width:30%;font-size:11px;color:#66717a";
+  const img=document.createElement("img");
+  img.src=URL.createObjectURL(f);img.alt="Capture "+(i+1);
+  img.style.cssText="width:100%;height:92px;object-fit:cover;border-radius:8px;border:1px solid #d5ded9";
+  const cap=document.createElement("div");cap.textContent="Capture "+(i+1);
+  wrap.append(img,cap);previewBox.append(wrap);
+ });
+}
+screenshotInput.addEventListener("change",()=>{
+ selectedFiles=Array.from(screenshotInput.files||[]);
+ renderPreviews();
+ setStatus(selectedFiles.length ? selectedFiles.length+" capture(s) sélectionnée(s), dans l'ordre choisi." : "Aucune capture sélectionnée.");
+});
+function groupOcrLines(words,imageWidth){
+ const usable=(words||[]).filter(w=>w.text&&w.confidence>25&&w.bbox&&w.bbox.x0>imageWidth*.36&&w.bbox.x0<imageWidth*.94)
+  .map(w=>({text:w.text.trim(),x0:w.bbox.x0,y0:w.bbox.y0,x1:w.bbox.x1,y1:w.bbox.y1,cy:(w.bbox.y0+w.bbox.y1)/2}))
+  .sort((a,b)=>a.cy-b.cy||a.x0-b.x0);
+ const lines=[];
+ for(const w of usable){
+  let line=lines.find(l=>Math.abs(l.cy-w.cy)<13);
+  if(!line){line={cy:w.cy,words:[]};lines.push(line)}
+  line.words.push(w);line.cy=line.words.reduce((n,x)=>n+x.cy,0)/line.words.length;
+ }
+ return lines.map(l=>{
+  l.words.sort((a,b)=>a.x0-b.x0);
+  return {text:l.words.map(w=>w.text).join(' ').replace(/\s+/g,' ').trim(),y0:Math.min(...l.words.map(w=>w.y0)),y1:Math.max(...l.words.map(w=>w.y1)),words:l.words};
+ }).filter(l=>/[a-zà-ÿ]{2}/i.test(l.text)&&!/(€\s*\/|\/\s*(kg|l|p)\b|nutri.?score|\b\d+[,.]\d{2}\b)/i.test(l.text));
+}
+function groupProductTitles(lines){
+ const groups=[];
+ for(const line of lines){
+  const prev=groups[groups.length-1];
+  if(prev&&line.y0-prev.lastY<58){prev.lines.push(line);prev.lastY=line.y1;}
+  else groups.push({lines:[line],top:line.y0,lastY:line.y1});
+ }
+ return groups.filter(g=>g.lines.length&&g.lines.map(x=>x.text).join(' ').length>=5);
+}
+function flattenOcrWords(data){
+ if(Array.isArray(data.words))return data.words;
+ const out=[];(data.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach(l=>(l.words||[]).forEach(w=>out.push(w)))));return out;
+}
+function cropCanvas(img,x,y,w,h,scale=3){
+ const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));
+ const ctx=c.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+ ctx.drawImage(img,x,y,w,h,0,0,c.width,c.height);return c;
+}
+function readMainPrice(text){
+ // Le prix principal est souvent affiché sur deux lignes : 3 € puis ,90.
+ // On accepte les variantes OCR sans confondre les prix au kilo (exclus du recadrage).
+ const raw=String(text||'').replace(/\u00a0/g,' ').replace(/[€]/g,' € ');
+ const patterns=[
+  /\b(\d{1,2})\s*(?:€|e|°|º|o|%)\s*[,.:rIl]?\s*(\d{2})\b/i,
+  /\b(\d{1,2})\s*[,.:]\s*(\d{2})\b/,
+  /(?:^|\n)\s*(\d{1,2})\s*\n\s*[,.:]?\s*(\d{2})(?:\s|$)/
+ ];
+ for(const re of patterns){
+  const m=raw.match(re);if(!m)continue;
+  const n=Number(m[1]+'.'+m[2]);
+  if(Number.isFinite(n)&&n>=0.05&&n<1000)return n.toFixed(2);
+ }
+ return '';
+}
+function readPriceFromWords(words,g,imageWidth){
+ const top=g.top;
+ const main=(words||[]).filter(w=>w.text&&w.bbox&&w.confidence>25&&w.bbox.x0>imageWidth*.385&&w.bbox.x0<imageWidth*.535&&w.bbox.y0>top+80&&w.bbox.y0<top+215&&w.bbox.y1-w.bbox.y0>30)
+  .map(w=>({w,match:String(w.text).match(/^\s*(\d{1,2})/)})).filter(x=>x.match)
+  .sort((a,b)=>Math.abs((a.w.bbox.y0-top)-150)-Math.abs((b.w.bbox.y0-top)-150));
+ if(!main.length)return '';
+ const chosen=main[0],major=chosen.match[1];
+ const cents=(words||[]).filter(w=>w.text&&w.bbox&&w.confidence>20&&w.bbox.x0>chosen.w.bbox.x0+18&&w.bbox.x0<imageWidth*.60&&w.bbox.y0>chosen.w.bbox.y0+10&&w.bbox.y0<top+225&&w.bbox.y1-w.bbox.y0>=13)
+  .map(w=>({w,t:String(w.text).replace(/^[^0-9]*/, '')}))
+  .map(x=>({...x,m:x.t.match(/^(?:1)?([0-9]{2})$/)})).filter(x=>x.m)
+  .sort((a,b)=>Math.abs(a.w.bbox.y0-(chosen.w.bbox.y0+35))-Math.abs(b.w.bbox.y0-(chosen.w.bbox.y0+35)));
+ if(!cents.length)return '';
+ const value=Number(major+'.'+cents[0].m[1]);
+ return Number.isFinite(value)&&value>=0.05&&value<1000?value.toFixed(2):'';
+}
+function readQuantity(text){
+ const cleaned=String(text||'').replace(/[−–—-]/g,' ').replace(/[^0-9]/g,' ').trim();
+ const nums=cleaned.match(/\b([1-9])\b/g);
+ return nums&&nums.length?Math.min(99,Number(nums[0])):1;
+}
+async function recognizeCrop(worker,canvas,psm){
+ await worker.setParameters({tessedit_pageseg_mode:String(psm),tessedit_char_whitelist:'0123456789,.:€eEoOrIl%'});
+ const r=await worker.recognize(canvas,{}, {text:true});
+ return r.data.text||'';
+}
+async function parseScreenshot(worker,file){
+ await worker.setParameters({tessedit_pageseg_mode:"3",tessedit_char_whitelist:""});
+ const img=new Image(),url=URL.createObjectURL(file);
+ try{
+  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url});
+  const base=await worker.recognize(img);
+  const words=flattenOcrWords(base.data);
+  const lines=groupOcrLines(words,img.naturalWidth);
+  const groups=groupProductTitles(lines);
+  const results=[];
+  for(const g of groups){
+   const name=g.lines.map(x=>x.text).join(' ').replace(/\s+/g,' ').replace(/[|•]+/g,' ').trim();
+   // Ignore les boutons et les éléments fixes de l'application.
+   if(name.length<5||/^(pains? pâtisseries|épicerie salée|boissons|hygiène beauté|maison loisirs|charcuterie traiteur|laitier|valider|continuer mes courses|\+\s*(lire|voir)|voir plus)/i.test(name))continue;
+   if(/^(valider|continuer|annuler|rechercher|filtrer|\+\s*\w+)\b/i.test(name))continue;
+   // Sur les captures E.Leclerc, le nom commence à droite de la photo.
+   // Le prix principal se trouve juste sous le nom, avant le prix au kilo/litre.
+   const priceX=img.naturalWidth*.385,priceW=img.naturalWidth*.205;
+   const priceY=Math.max(0,g.top+48),priceH=Math.min(132,img.naturalHeight-priceY);
+   const priceCanvas=cropCanvas(img,priceX,priceY,priceW,priceH,6);
+   let price=readPriceFromWords(words,g,img.naturalWidth);
+   let priceText="";
+   if(!price){priceText=await recognizeCrop(worker,priceCanvas,11);price=readMainPrice(priceText);}
+   if(!price){
+    const wider=cropCanvas(img,img.naturalWidth*.37,Math.max(0,g.top+38),img.naturalWidth*.27,Math.min(150,img.naturalHeight-Math.max(0,g.top+38)),5);
+    priceText=await recognizeCrop(worker,wider,6);price=readMainPrice(priceText);
+   }
+   // Le chiffre de quantité est au centre du bouton bleu, pas sur ses signes - et +.
+   const qx=img.naturalWidth*.80,qy=Math.max(0,g.top+145),qw=img.naturalWidth*.08,qh=Math.min(80,img.naturalHeight-Math.max(0,g.top+145));
+   let quantity=1;
+   const qCanvas=cropCanvas(img,qx,qy,qw,qh,5);
+   const qText=await recognizeCrop(worker,qCanvas,10);
+   const qMatch=qText.match(/[1-9]/);
+   if(qMatch)quantity=Math.min(99,Number(qMatch[0]));
+   results.push({name,price,quantity,source:file.name,needsReview:!price});
+  }
+  return results;
+ }finally{URL.revokeObjectURL(url)}
+}
+function mergeScreenshotProducts(perImage){
+ const out=[];
+ for(const list of perImage){
+  for(const p of list){
+   const key=p.name.toLocaleLowerCase('fr').replace(/[^a-zà-ÿ0-9]/g,'');
+   const old=out.find(x=>x.key===key||x.key.includes(key)&&key.length>12||key.includes(x.key)&&x.key.length>12);
+   if(old){if(!old.price&&p.price)old.price=p.price;old.quantity=Math.max(Number(old.quantity)||1,Number(p.quantity)||1);}
+   else out.push({...p,key});
+  }
+ }
+ return out.map(({key,...p})=>p);
+}
+function renderProducts(){
+ productsBox.innerHTML="";
+ recognized.forEach((p,i)=>{
+  const row=document.createElement("div");row.className="product";
+  const name=document.createElement("input");name.value=p.name;name.setAttribute("aria-label","Nom du produit");
+  name.addEventListener("input",()=>{p.name=name.value;syncProductText()});
+  const price=document.createElement("input");price.value=p.price;price.inputMode="decimal";price.placeholder="Prix à vérifier";price.setAttribute("aria-label","Prix" ); if(p.needsReview)price.style.borderColor="#d58b28";
+  price.addEventListener("input",()=>{p.price=price.value;syncProductText()});
+  const qty=document.createElement("input");qty.value=p.quantity;qty.type="number";qty.min="1";qty.setAttribute("aria-label","Quantité");
+  qty.addEventListener("input",()=>{p.quantity=qty.value;syncProductText()});
+  const del=document.createElement("button");del.type="button";del.textContent="×";del.title="Supprimer cet article";
+  del.addEventListener("click",()=>{recognized.splice(i,1);renderProducts()});
+  row.append(name,price,qty,del);productsBox.append(row);
+ });
+ syncProductText();
+}
+function syncProductText(){
+ productsText.value=recognized.map(p=>`${p.name} | ${p.quantity} | ${p.price} €`).join("\n");
+ renderComparison();
+}
+document.getElementById("add-product").addEventListener("click",()=>{
+ recognized.push({name:"",price:"",quantity:1});renderProducts();
+});
+document.getElementById("copy-products").addEventListener("click",async()=>{
+ syncProductText();
+ try{await navigator.clipboard.writeText(productsText.value);setStatus("Liste copiée. Tu peux la coller dans Panier Futé ou me l'envoyer pour vérification.");}
+ catch(e){productsText.focus();productsText.select();setStatus("Sélectionne le texte ci-dessous et copie-le.");}
+});
+document.getElementById("clear-ocr").addEventListener("click",()=>{
+ selectedFiles=[];recognized=[];screenshotInput.value="";previewBox.innerHTML="";progressBar.style.width="0%";renderProducts();setStatus("Import effacé.");
+});
+document.getElementById("run-ocr").addEventListener("click",async()=>{
+ if(!selectedFiles.length){setStatus("Choisis d'abord une ou plusieurs captures d'écran.");return;}
+ const button=document.getElementById("run-ocr");button.disabled=true;recognized=[];
+ let worker;
+ try{
+  if(!window.Tesseract){
+   setStatus("Chargement du moteur de reconnaissance… (connexion Internet nécessaire au premier usage)");
+   await new Promise((resolve,reject)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";s.onload=resolve;s.onerror=()=>reject(new Error("Impossible de télécharger le moteur OCR."));document.head.appendChild(s);});
+  }
+  worker=await Tesseract.createWorker("fra",1,{logger:m=>{
+   if(m.status==="recognizing text"){
+    const pct=Math.round((m.progress||0)*100);progressBar.style.width=pct+"%";
+    setStatus("Analyse de l'image en cours… "+pct+" %");
+   }
+  }});
+  const perImage=[];
+  for(let i=0;i<selectedFiles.length;i++){
+   setStatus("Analyse de la capture "+(i+1)+" sur "+selectedFiles.length+" : repérage des produits, prix et quantités…");
+   perImage.push(await parseScreenshot(worker,selectedFiles[i]));
+   progressBar.style.width=Math.round((i+1)/selectedFiles.length*100)+"%";
+  }
+  recognized=mergeScreenshotProducts(perImage);
+  renderProducts();
+  const missing=recognized.filter(p=>!p.price).length;
+  setStatus(recognized.length?recognized.length+" article(s) repéré(s) dans "+selectedFiles.length+" capture(s). "+(missing?missing+" prix à compléter ou vérifier. ":"")+"Contrôle les quantités et les éventuels doublons avant de continuer.":"Aucun article suffisamment lisible n'a été détecté. Essaie des captures plus nettes.");
+ }catch(e){setStatus("La reconnaissance automatique n'a pas pu démarrer : "+e.message+". Tu peux tout de même joindre les captures directement dans cette conversation.");}
+ finally{if(worker)try{await worker.terminate()}catch(e){}button.disabled=false;}
+});
+function priceNumber(value){
+ const n=Number(String(value??'').trim().replace(',','.').replace(/[^0-9.]/g,''));
+ return Number.isFinite(n)&&n>0?n:null;
+}
+function money(value){return value.toFixed(2).replace('.',',')+' €';}
+function searchUrl(store,name){
+ const domains={'Carrefour':'carrefour.fr','Intermarché':'intermarche.com'};
+ return 'https://www.google.com/search?q='+encodeURIComponent('site:'+domains[store]+' '+name);
+}
+function renderComparison(){
+ const list=document.getElementById('comparison-list');
+ const empty=document.getElementById('comparison-empty');
+ const totals=document.getElementById('comparison-totals');
+ if(!list||!empty||!totals)return;
+ list.innerHTML='';
+ if(!recognized.length){empty.style.display='block';totals.style.display='none';return;}
+ empty.style.display='none';
+ const sums={'E.Leclerc':0,'Carrefour':0,'Intermarché':0};
+ const missing={'Carrefour':0,'Intermarché':0};
+ recognized.forEach((p,i)=>{
+  if(!p.comparePrices)p.comparePrices={Carrefour:'',Intermarché:''};
+  const qty=Math.max(1,Number(p.quantity)||1);
+  const leclerc=priceNumber(p.price);
+  if(leclerc!==null)sums['E.Leclerc']+=leclerc*qty;
+  const card=document.createElement('div');
+  card.className='store';
+  card.style.margin='12px 0';
+  const heading=document.createElement('b');heading.textContent=p.name||('Article '+(i+1));card.append(heading);
+  const detail=document.createElement('div');detail.className='small';detail.style.margin='5px 0 10px';
+  detail.textContent='Quantité : '+qty+' · E.Leclerc : '+(leclerc===null?'prix manquant':money(leclerc)+' / unité');card.append(detail);
+  ['Carrefour','Intermarché'].forEach(store=>{
+   const wrap=document.createElement('div');wrap.style.marginTop='9px';
+   const label=document.createElement('label');label.textContent=store+' : prix unitaire du produit équivalent';wrap.append(label);
+   const input=document.createElement('input');input.type='text';input.inputMode='decimal';input.placeholder='Ex. 1,89';input.value=p.comparePrices[store]||'';
+   input.addEventListener('input',()=>{p.comparePrices[store]=input.value;renderComparisonTotals();});wrap.append(input);
+   const search=document.createElement('a');search.className='btn alt';search.style.marginTop='6px';search.style.padding='8px 10px';search.style.fontSize='12px';search.textContent='Rechercher chez '+store;search.href=searchUrl(store,p.name);search.target='_blank';search.rel='noopener';wrap.append(search);
+   card.append(wrap);
+   const v=priceNumber(p.comparePrices[store]);if(v!==null)sums[store]+=v*qty;else missing[store]++;
+  });
+  list.append(card);
+ });
+ totals.style.display='block';
+ renderComparisonTotals();
+ function renderComparisonTotals(){
+  const values={};
+  const rows=['E.Leclerc','Carrefour','Intermarché'].map(store=>{
+   let total=0,miss=0;
+   recognized.forEach(p=>{const v=store==='E.Leclerc'?priceNumber(p.price):priceNumber(p.comparePrices?.[store]);if(v===null){if(store!=='E.Leclerc')miss++;}else total+=v*Math.max(1,Number(p.quantity)||1);});
+   values[store]=total;
+   const note=store==='E.Leclerc'?'':miss?' · '+miss+' prix à renseigner':'';
+   const saving=store!=='E.Leclerc'&&miss===0&&priceNumber(recognized[0]?.price)!==null?' · '+(total<=values['E.Leclerc']?'économie ':'surcoût ')+money(Math.abs(values['E.Leclerc']-total)):'';
+   return `<div style="display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #e5e9e7"><b>${store}</b><span style="text-align:right">${money(total)}${note}${saving}</span></div>`;
+  }).join('');
+  totals.innerHTML='<h2>Totaux des paniers</h2>'+rows+'<p class="muted">Les totaux Carrefour et Intermarché restent provisoires tant que tous les prix ne sont pas renseignés. Pense à comparer des formats et quantités équivalents.</p>';
+ }
+}
+renderProducts();
+renderComparison();
+
+// Vérification minimale du pont Firefox « Comparateur de Paniers — Connecteur Drive ».
+(function(){
+ const BRIDGE_SOURCE='drive-price-splitter-pwa';
+ const EXTENSION_SOURCE='drive-price-splitter-extension';
+ const button=document.getElementById('test-connector');
+ const status=document.getElementById('connector-status');
+ if(!button||!status)return;
+ let pendingNonce=null;
+ window.addEventListener('message',function(event){
+  const d=event.data;
+  if(event.source!==window||event.origin!==window.location.origin)return;
+  if(!d||d.source!==EXTENSION_SOURCE||d.type!=='DRIVE_CONNECTOR_STATUS_RESULT'||d.nonce!==pendingNonce)return;
+  pendingNonce=null;
+  if(d.response&&d.response.available){
+   status.textContent='Connexion réussie ! Connecteur détecté (version '+(d.response.extensionVersion||'inconnue')+').';
+  }else{
+   status.textContent='Le pont répond, mais le connecteur n’a pas confirmé sa disponibilité.';
+  }
+  button.disabled=false; button.textContent='Tester à nouveau';
+ });
+ button.addEventListener('click',function(){
+  if(!window.crypto||!crypto.getRandomValues){status.textContent='Ce navigateur ne permet pas de lancer le test.';return;}
+  const bytes=new Uint8Array(16); crypto.getRandomValues(bytes);
+  pendingNonce=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  button.disabled=true; button.textContent='Test en cours…';
+  status.textContent='Recherche du connecteur Firefox…';
+  window.postMessage({source:BRIDGE_SOURCE,type:'DRIVE_CONNECTOR_STATUS',nonce:pendingNonce},window.location.origin);
+  window.setTimeout(function(){
+   if(pendingNonce){pendingNonce=null;status.textContent='Aucune réponse. Vérifie que l’adresse de Panier Futé est autorisée dans les paramètres du connecteur, puis recharge cette page.';button.disabled=false;button.textContent='Réessayer';}
+  },2500);
+ });
+})();
+</script></body></html>
